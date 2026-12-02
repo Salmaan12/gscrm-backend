@@ -290,7 +290,7 @@ export class SalePointService {
             // refiningTotal: body.refiningTotal,
             // karat: body.karat,
             // rate: body.rate,
-            status: "SUBMITTED",
+            // status: "SUBMITTED",
             // recordcreated_at: body.recordcreated_at,
             // productType: body.productType,
             // descriptionNote: body.descriptionNote,
@@ -657,7 +657,7 @@ export class SalePointService {
           productBrandSku: true,
         },
         order: {
-          id: 'ASC',
+          recordcreated_at: 'DESC',
         },
       });
 
