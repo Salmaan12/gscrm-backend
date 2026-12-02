@@ -97,6 +97,9 @@ export class CustomersService {
           diffCharges: true,
           isActive: true,
         },
+        order: {
+          customerName: 'ASC',
+        },
       });
       return this.res.generateResponse(
         200,
