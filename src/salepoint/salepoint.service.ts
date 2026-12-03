@@ -31,6 +31,7 @@ import { InventorySnapshot } from 'src/entities/inventorysnapshot.entity';
 import { DailyReportSnapshot } from 'src/entities/dailyreportsnapshot.entity';
 import { Product } from 'src/entities/product.entity';
 import { CustomerBalance } from 'src/entities/customerbalance.entity';
+import { Cron, CronExpression } from '@nestjs/schedule';
 
 @Injectable()
 export class SalePointService {
@@ -1115,4 +1116,37 @@ export class SalePointService {
       return this.res.generateError(error || 'Something went wrong', req);
     }
   }
+
+  @Cron(CronExpression.EVERY_DAY_AT_MIDNIGHT)
+async updatePendingGinniEntries() {
+    try {
+        // Calculate date 10 days ago
+        const cutoffDate = new Date();
+        cutoffDate.setDate(cutoffDate.getDate() - 10);
+
+        const result = await this._salepointRepo
+            .createQueryBuilder()
+            .update(SalePoint)
+            .set({
+                status: 'SUBMITTED'
+            })
+            .where('UPPER(productType) = :productType', {
+                productType: 'GINNI'
+            })
+            .andWhere('UPPER(status) = :status', {
+                status: 'PENDING'
+            })
+            .andWhere('recordcreated_at <= :cutoffDate', {
+                cutoffDate
+            })
+            .execute();
+
+        console.log(
+            `GINNI cron completed. Updated records: ${result.affected ?? 0}`
+        );
+
+    } catch (error) {
+        console.error('GINNI scheduled job failed:', error);
+    }
+}
 }

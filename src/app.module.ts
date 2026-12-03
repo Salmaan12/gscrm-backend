@@ -13,6 +13,7 @@ import { InventoryModule } from './inventory/inventory.module';
 import { SharedModule } from './shared/shared.module';
 import entities from './entities';
 import { AuthModule } from './auth/auth.module';
+import { ScheduleModule } from '@nestjs/schedule';
 
 @Module({
   imports: [
@@ -31,6 +32,7 @@ import { AuthModule } from './auth/auth.module';
       synchronize: process.env.DATABASE_SYNC == 'on' ? true : false,
       extra: { allowPublicKeyRetrieval: true }
     }),
+    ScheduleModule.forRoot(),
     UsersModule,
     ProductModule,
     CustomersModule,
