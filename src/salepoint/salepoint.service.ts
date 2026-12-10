@@ -121,6 +121,7 @@ export class SalePointService {
                 descriptionNote: item.descriptionNote,
                 recordedBy: item.recordedBy,
                 customerRepresentative: item.customerRepresentative,
+                isSilver: item.isSilver ?? false,
               }) as SalePoint,
           );
 
@@ -140,6 +141,7 @@ export class SalePointService {
           if (customerBalance) {
             let weight = Number(customerBalance.weight ?? 0);
             let amount = Number(customerBalance.amount ?? 0);
+            let silverWeight = Number(customerBalance.silverWeight ?? 0);
 
             for (const entry of salepointentries) {
               const productType = String(entry.productType ?? '').toUpperCase();
@@ -178,17 +180,25 @@ export class SalePointService {
               } else if (productType === 'RATEWORK' || productType === 'OPENING') {
                 amount += entryamount * multiplier;
                 if (productType === 'RATEWORK') {
-                  weight += Number(((entryweight * -1) * multiplier).toFixed(3));
+                  if (entry.isSilver) {
+                    silverWeight += Number(((entryweight * -1) * multiplier).toFixed(3));
+                  } else {
+                    weight += Number(((entryweight * -1) * multiplier).toFixed(3));
+                  }
                 }
                 else {
                   weight += Number((entryweight * multiplier).toFixed(3));
                 }
 
               }
+              else if (productType === 'SILVER') {
+                silverWeight += Number((entryweight * multiplier).toFixed(3));
+              }
             }
 
             if (salepointentries.length > 0) {
               customerBalance.weight = String(weight);
+              customerBalance.silverWeight = String(silverWeight);
               customerBalance.amount = String(amount);
               await customerBalanceRepo.save(customerBalance);
             }
@@ -380,6 +390,7 @@ export class SalePointService {
           descriptionNote: true,
           recordedBy: true,
           customerRepresentative: true,
+          isSilver: true,
           customer: {
             customerName: true,
             id: true, // Required by TypeORM to map relations properly
@@ -501,6 +512,7 @@ export class SalePointService {
         descriptionNote: true,
         recordedBy: true,
         customerRepresentative: true,
+        isSilver: true,
         customer: {
           customerName: true,
           id: true, // Required by TypeORM to map relations properly
@@ -634,6 +646,7 @@ export class SalePointService {
           descriptionNote: true,
           recordedBy: true,
           customerRepresentative: true,
+          isSilver: true,
           customer: {
             customerName: true,
             id: true, // Required by TypeORM to map relations properly
@@ -949,7 +962,10 @@ export class SalePointService {
           } else if (productName === 'COIN' || productName === 'BAR') {
             adjustment.qty += qty * multiplier;
             adjustment.weight += Number((qty * weight * multiplier).toFixed(3));
-          } else if (productName === 'PC') {
+          } else if (productName === 'PC') { 
+            adjustment.qty += qty * multiplier;
+            adjustment.weight += Number((weight * multiplier).toFixed(3));
+          } else if (productName === 'SILVER') {
             adjustment.qty += qty * multiplier;
             adjustment.weight += Number((weight * multiplier).toFixed(3));
           }
@@ -1118,35 +1134,35 @@ export class SalePointService {
   }
 
   @Cron(CronExpression.EVERY_DAY_AT_MIDNIGHT)
-async updatePendingGinniEntries() {
+  async updatePendingGinniEntries() {
     try {
-        // Calculate date 10 days ago
-        const cutoffDate = new Date();
-        cutoffDate.setDate(cutoffDate.getDate() - 10);
+      // Calculate date 10 days ago
+      const cutoffDate = new Date();
+      cutoffDate.setDate(cutoffDate.getDate() - 10);
 
-        const result = await this._salepointRepo
-            .createQueryBuilder()
-            .update(SalePoint)
-            .set({
-                status: 'SUBMITTED'
-            })
-            .where('UPPER(productType) = :productType', {
-                productType: 'GINNI'
-            })
-            .andWhere('UPPER(status) = :status', {
-                status: 'PENDING'
-            })
-            .andWhere('recordcreated_at <= :cutoffDate', {
-                cutoffDate
-            })
-            .execute();
+      const result = await this._salepointRepo
+        .createQueryBuilder()
+        .update(SalePoint)
+        .set({
+          status: 'SUBMITTED'
+        })
+        .where('UPPER(productType) = :productType', {
+          productType: 'GINNI'
+        })
+        .andWhere('UPPER(status) = :status', {
+          status: 'PENDING'
+        })
+        .andWhere('recordcreated_at <= :cutoffDate', {
+          cutoffDate
+        })
+        .execute();
 
-        console.log(
-            `GINNI cron completed. Updated records: ${result.affected ?? 0}`
-        );
+      console.log(
+        `GINNI cron completed. Updated records: ${result.affected ?? 0}`
+      );
 
     } catch (error) {
-        console.error('GINNI scheduled job failed:', error);
+      console.error('GINNI scheduled job failed:', error);
     }
-}
+  }
 }
