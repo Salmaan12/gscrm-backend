@@ -67,7 +67,8 @@ export class CustomersService {
       const payloadCustomerBalance: CustomerBalance | any = {
         customer: savedCustomer as any,
         weight: '0',
-        amount: '0'
+        amount: '0',
+        silverWeight: '0',
       };
 
       const customerBalance = this._customerBalanceRepo.create(payloadCustomerBalance);
@@ -235,11 +236,12 @@ export class CustomersService {
             'balance.id',
             'balance.customerId',
             'balance.weight',
+            'balance.silverWeight',
             'balance.amount',
             'customer.id',
             'customer.customerName',
           ])
-          .where('(balance.weight != 0 OR balance.amount != 0)');
+          .where('(balance.weight != 0 OR balance.amount != 0 OR balance.silverWeight != 0 )');
 
         if (searchStr && searchStr.trim()) {
           query.andWhere('customer.customerName LIKE :search', {

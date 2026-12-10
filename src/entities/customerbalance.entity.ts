@@ -23,6 +23,9 @@ export class CustomerBalance {
     weight!: string;
 
     @Column({ type: 'varchar', length: 50 })
+    silverWeight!: string;
+
+    @Column({ type: 'varchar', length: 50 })
     amount!: string;
 
     @CreateDateColumn({
