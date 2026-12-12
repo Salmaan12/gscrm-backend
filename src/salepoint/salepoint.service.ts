@@ -144,56 +144,64 @@ export class SalePointService {
             let silverWeight = Number(customerBalance.silverWeight ?? 0);
 
             for (const entry of salepointentries) {
+
               const productType = String(entry.productType ?? '').toUpperCase();
 
-              const isCashableproductType =
-                /TESTING|MAKING|REFINING|DIFFERENCE/.test(productType);
+              if (productType !== 'CLAIM') {
+                const isCashableproductType =
+                  /TESTING|MAKING|REFINING|DIFFERENCE/.test(productType);
 
-              // Determine transaction direction
-              const category = String(entry.transactionCategory).toUpperCase();
+                // Determine transaction direction
+                const category = String(entry.transactionCategory).toUpperCase();
 
-              const multiplier =
-                (category === 'GIVEN' || category === 'BILL RECEIVED') ? -1 : (category === 'RECEIVED' || category === 'BILL GIVEN') ? 1 : 0;
+                const multiplier =
+                  (category === 'GIVEN' || category === 'BILL RECEIVED') ? -1 : (category === 'RECEIVED' || category === 'BILL GIVEN') ? 1 : 0;
 
-              if (multiplier === 0) {
-                continue;
-              }
-
-
-              // Cash-based entries
-              const isCash = productType === 'CASH' || isCashableproductType;
-
-              const entryqty = Number(entry.qty ?? 0);
-              const entryweight = Number(entry.weight ?? 0);
-              const entrypureWeight = Number(entry.pureWeight ?? 0);
-              const entryamount = Number(entry.amount ?? 0);
-
-              // Apply transaction-specific adjustment
-              if (isCash) {
-                amount += entryamount * multiplier;
-              } else if (productType === 'LAB' || productType === 'GINNI' || productType === 'COIN') {
-                weight += Number((entrypureWeight * multiplier).toFixed(3));
-              } else if (productType === 'BAR') {
-                weight += Number((entryqty * entryweight * multiplier).toFixed(3));
-              } else if (productType === 'PC') {
-                weight += Number((entryweight * multiplier).toFixed(3));
-              } else if (productType === 'RATEWORK' || productType === 'OPENING') {
-                amount += entryamount * multiplier;
-                if (productType === 'RATEWORK') {
-                  if (entry.isSilver) {
-                    silverWeight += Number(((entryweight * -1) * multiplier).toFixed(3));
-                  } else {
-                    weight += Number(((entryweight * -1) * multiplier).toFixed(3));
-                  }
+                if (multiplier === 0) {
+                  continue;
                 }
-                else {
+
+
+                // Cash-based entries
+                const isCash = productType === 'CASH' || isCashableproductType;
+
+                const entryqty = Number(entry.qty ?? 0);
+                const entryweight = Number(entry.weight ?? 0);
+                const entrypureWeight = Number(entry.pureWeight ?? 0);
+                const entryamount = Number(entry.amount ?? 0);
+
+                // Apply transaction-specific adjustment
+                if (isCash) {
+                  amount += entryamount * multiplier;
+                } else if (productType === 'LAB' || productType === 'GINNI' || productType === 'COIN') {
+                  weight += Number((entrypureWeight * multiplier).toFixed(3));
+                } else if (productType === 'BAR') {
+                  weight += Number((entryqty * entryweight * multiplier).toFixed(3));
+                } else if (productType === 'PC') {
                   weight += Number((entryweight * multiplier).toFixed(3));
-                }
+                } else if (productType === 'RATEWORK' || productType === 'OPENING') {
+                  amount += entryamount * multiplier;
+                  if (productType === 'RATEWORK') {
+                    if (entry.isSilver) {
+                      silverWeight += Number(((entryweight * -1) * multiplier).toFixed(3));
+                    } else {
+                      weight += Number(((entryweight * -1) * multiplier).toFixed(3));
+                    }
+                  }
+                  else {
+                    if (entry.isSilver) {
+                      silverWeight += Number((entryweight * multiplier).toFixed(3));
+                    } else {
+                      weight += Number((entryweight * multiplier).toFixed(3));
+                    }
+                  }
 
+                }
+                else if (productType === 'SILVER') {
+                  silverWeight += Number((entryweight * multiplier).toFixed(3));
+                }
               }
-              else if (productType === 'SILVER') {
-                silverWeight += Number((entryweight * multiplier).toFixed(3));
-              }
+
             }
 
             if (salepointentries.length > 0) {
@@ -606,6 +614,7 @@ export class SalePointService {
         // recordcreated_at: Between(start, end),
         // // transactionCategory: Not(In(['Bill Received', 'Bill Given'])),
         // // productType: Not('RateWork'),'
+        productType: Not('Claim'),
         isDeleted: false
       };
 
@@ -962,7 +971,7 @@ export class SalePointService {
           } else if (productName === 'COIN' || productName === 'BAR') {
             adjustment.qty += qty * multiplier;
             adjustment.weight += Number((qty * weight * multiplier).toFixed(3));
-          } else if (productName === 'PC') { 
+          } else if (productName === 'PC') {
             adjustment.qty += qty * multiplier;
             adjustment.weight += Number((weight * multiplier).toFixed(3));
           } else if (productName === 'SILVER') {
@@ -1128,6 +1137,111 @@ export class SalePointService {
           req,
         );
       });
+    } catch (error) {
+      return this.res.generateError(error || 'Something went wrong', req);
+    }
+  }
+
+  async getAllSalePointClaimEntiries(
+    params: SalePointDto,
+    req: Request,
+  ) {
+    try {
+      const { startDate, endDate, customerId, referenceNo } = params;
+
+      // if ((startDate ?? '') == '' || (endDate ?? '') == '') {
+      //   return this.res.generateError(
+      //     'Start & End Dates are required to extract Sale Point Entries.',
+      //     req,
+      //   );
+      // }
+
+      // const start = new Date(startDate);
+      // start.setHours(0, 0, 0, 0);
+
+      // const end = new Date(endDate);
+      // end.setHours(23, 59, 59, 999);
+
+      const where: any = {
+        // recordcreated_at: Between(start, end),
+        // // transactionCategory: Not(In(['Bill Received', 'Bill Given'])),
+        // // productType: Not('RateWork'),'
+        productType: 'Claim',
+        isDeleted: false
+      };
+
+      if (customerId !== undefined) {
+        where.customerId = customerId;
+      }
+
+      if (referenceNo !== undefined) {
+        where.referenceNo = referenceNo;
+      }
+
+      const salepointentries = await this._salepointRepo.find({
+        where,
+        select: {
+          id: true,
+          referenceNo: true,
+          customerId: true,
+          productId: true,
+          productBrandId: true,
+          productBrandSkuId: true,
+          transactionCategory: true,
+          report: true,
+          weight: true,
+          pureWeight: true,
+          qty: true,
+          amount: true,
+          difference: true,
+          differenceTotal: true,
+          making: true,
+          makingTotal: true,
+          refining: true,
+          refiningTotal: true,
+          karat: true,
+          rate: true,
+          status: true,
+          recordcreated_at: true,
+          productType: true,
+          descriptionNote: true,
+          recordedBy: true,
+          customerRepresentative: true,
+          isSilver: true,
+          customer: {
+            customerName: true,
+            id: true, // Required by TypeORM to map relations properly
+          },
+          product: {
+            name: true,
+            id: true, // Required by TypeORM to map relations properly
+          },
+          productBrand: {
+            name: true,
+            id: true, // Required by TypeORM to map relations properly
+          },
+          productBrandSku: {
+            name: true,
+            id: true, // Required by TypeORM to map relations properly
+          },
+        },
+        relations: {
+          customer: true,
+          product: true,
+          productBrand: true,
+          productBrandSku: true,
+        },
+        order: {
+          recordcreated_at: 'DESC',
+        },
+      });
+
+      return this.res.generateResponse(
+        HttpStatus.OK,
+        'Sale Point Entries retrieved successfully',
+        salepointentries,
+        req,
+      );
     } catch (error) {
       return this.res.generateError(error || 'Something went wrong', req);
     }
