@@ -491,7 +491,7 @@ export class ProductService {
                 const where: any = {
                     recordcreated_at: Between(start, end),
                     transactionCategory: Not(In(['Bill Received', 'Bill Given'])),
-                    productType: Not(In(['RateWork', 'Opening'])),
+                    productType: Not(In(['RateWork', 'Opening', 'Claim'])),
                 };
                 where.isDeleted = false;
 
@@ -552,6 +552,8 @@ export class ProductService {
                         } else if (productName === 'COIN' || productName === 'BAR') {
                             productEntry.weight += Number((qty * weight).toFixed(3));
                         } else if (productName === 'PC') {
+                            productEntry.weight += Number((weight).toFixed(3));
+                        } else if (productName === 'SILVER') {
                             productEntry.weight += Number((weight).toFixed(3));
                         }
                     }

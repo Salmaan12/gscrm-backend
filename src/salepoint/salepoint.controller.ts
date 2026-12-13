@@ -68,5 +68,11 @@ export class SalePointController {
         return this._salepoint.getInventorySnapshotOpening(params, req);
     }
 
+    @Get('all/claims')
+    @UseGuards(JwtAuthGuard)
+    @UsePipes(new ValidationPipe({ transform: true }))
+    getAllSalePointClaimEntiries(@Query() params: SalePointDto, @Request() req: request) {
+        return this._salepoint.getAllSalePointClaimEntiries(params, req);
+    }
 
 }

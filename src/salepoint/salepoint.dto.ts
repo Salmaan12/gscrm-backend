@@ -78,16 +78,19 @@ export class CreateSalePoint {
     @IsOptional()
     customerRepresentative!: string;
 
+    @IsOptional()
+    isSilver!: boolean;
+
 }
 
 export class SalePointDto {
 
-    @IsNotEmpty()
     @IsDateString() 
+    @IsOptional()
     startDate!: string;
 
-    @IsNotEmpty()
     @IsDateString() 
+    @IsOptional()
     endDate!: string;
 
     customerId!: number;

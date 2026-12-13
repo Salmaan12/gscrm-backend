@@ -31,6 +31,7 @@ import { InventorySnapshot } from 'src/entities/inventorysnapshot.entity';
 import { DailyReportSnapshot } from 'src/entities/dailyreportsnapshot.entity';
 import { Product } from 'src/entities/product.entity';
 import { CustomerBalance } from 'src/entities/customerbalance.entity';
+import { Cron, CronExpression } from '@nestjs/schedule';
 
 @Injectable()
 export class SalePointService {
@@ -120,6 +121,7 @@ export class SalePointService {
                 descriptionNote: item.descriptionNote,
                 recordedBy: item.recordedBy,
                 customerRepresentative: item.customerRepresentative,
+                isSilver: item.isSilver ?? false,
               }) as SalePoint,
           );
 
@@ -139,55 +141,76 @@ export class SalePointService {
           if (customerBalance) {
             let weight = Number(customerBalance.weight ?? 0);
             let amount = Number(customerBalance.amount ?? 0);
+            let silverWeight = Number(customerBalance.silverWeight ?? 0);
 
             for (const entry of salepointentries) {
+
               const productType = String(entry.productType ?? '').toUpperCase();
 
-              const isCashableproductType =
-                /TESTING|MAKING|REFINING|DIFFERENCE/.test(productType);
+              if (productType !== 'CLAIM') {
+                const isCashableproductType =
+                  /TESTING|MAKING|REFINING|DIFFERENCE/.test(productType);
 
-              // Determine transaction direction
-              const category = String(entry.transactionCategory).toUpperCase();
+                // Determine transaction direction
+                const category = String(entry.transactionCategory).toUpperCase();
 
-              const multiplier =
-                (category === 'GIVEN' || category === 'BILL RECEIVED') ? -1 : (category === 'RECEIVED' || category === 'BILL GIVEN') ? 1 : 0;
+                const multiplier =
+                  (category === 'GIVEN' || category === 'BILL RECEIVED') ? -1 : (category === 'RECEIVED' || category === 'BILL GIVEN') ? 1 : 0;
 
-              if (multiplier === 0) {
-                continue;
-              }
-
-
-              // Cash-based entries
-              const isCash = productType === 'CASH' || isCashableproductType;
-
-              const entryqty = Number(entry.qty ?? 0);
-              const entryweight = Number(entry.weight ?? 0);
-              const entrypureWeight = Number(entry.pureWeight ?? 0);
-              const entryamount = Number(entry.amount ?? 0);
-
-              // Apply transaction-specific adjustment
-              if (isCash) {
-                amount += entryamount * multiplier;
-              } else if (productType === 'LAB' || productType === 'GINNI' || productType === 'COIN') {
-                weight += Number((entrypureWeight * multiplier).toFixed(3));
-              } else if (productType === 'BAR') {
-                weight += Number((entryqty * entryweight * multiplier).toFixed(3));
-              } else if (productType === 'PC') {
-                weight += Number((entryweight * multiplier).toFixed(3));
-              } else if (productType === 'RATEWORK' || productType === 'OPENING') {
-                amount += entryamount * multiplier;
-                if (productType === 'RATEWORK') {
-                  weight += Number(((entryweight * -1) * multiplier).toFixed(3));
+                if (multiplier === 0) {
+                  continue;
                 }
-                else {
+
+
+                // Cash-based entries
+                const isCash = productType === 'CASH' || isCashableproductType;
+
+                const entryqty = Number(entry.qty ?? 0);
+                const entryweight = Number(entry.weight ?? 0);
+                const entrypureWeight = Number(entry.pureWeight ?? 0);
+                const entryamount = Number(entry.amount ?? 0);
+
+                // Apply transaction-specific adjustment
+                if (isCash) {
+                  amount += entryamount * multiplier;
+                } else if (productType === 'LAB' || productType === 'GINNI' || productType === 'COIN') {
+                  weight += Number((entrypureWeight * multiplier).toFixed(3));
+                } else if (productType === 'BAR') {
+                  weight += Number((entryqty * entryweight * multiplier).toFixed(3));
+                } else if (productType === 'PC') {
                   weight += Number((entryweight * multiplier).toFixed(3));
+                } else if (productType === 'RATEWORK' || productType === 'OPENING') {
+                  amount += entryamount * multiplier;
+                  if (entry.isSilver) {
+                    silverWeight += Number((entryweight * multiplier).toFixed(3));
+                  } else {
+                    weight += Number((entryweight * multiplier).toFixed(3));
+                  }
+                  // if (productType === 'RATEWORK') {
+                  //   if (entry.isSilver) {
+                  //     silverWeight += Number(((entryweight * -1) * multiplier).toFixed(3));
+                  //   } else {
+                  //     weight += Number(((entryweight * -1) * multiplier).toFixed(3));
+                  //   }
+                  // }
+                  // else {
+                  // if (entry.isSilver) {
+                  //   silverWeight += Number((entryweight * multiplier).toFixed(3));
+                  // } else {
+                  //   weight += Number((entryweight * multiplier).toFixed(3));
+                  // }
+                  //}
                 }
-
+                else if (productType === 'SILVER') {
+                  silverWeight += Number((entryweight * multiplier).toFixed(3));
+                }
               }
+
             }
 
             if (salepointentries.length > 0) {
               customerBalance.weight = String(weight);
+              customerBalance.silverWeight = String(silverWeight);
               customerBalance.amount = String(amount);
               await customerBalanceRepo.save(customerBalance);
             }
@@ -255,7 +278,7 @@ export class SalePointService {
           const category = String(body.transactionCategory).toUpperCase();
 
           const multiplier =
-            (category === 'GIVEN' || category === 'BILL RECEIVED') ? -1 : (category === 'RECEIVED' || category === 'BILL GIVEN') ? 1 : 0;
+            (category === 'GIVEN') ? -1 : (category === 'RECEIVED') ? 1 : 0;
 
           const entrypureWeightOld = Number(ginniRecord.pureWeight ?? 0);
           const entrypureWeightCurrent = Number(body.pureWeight ?? 0);
@@ -379,6 +402,7 @@ export class SalePointService {
           descriptionNote: true,
           recordedBy: true,
           customerRepresentative: true,
+          isSilver: true,
           customer: {
             customerName: true,
             id: true, // Required by TypeORM to map relations properly
@@ -500,6 +524,7 @@ export class SalePointService {
         descriptionNote: true,
         recordedBy: true,
         customerRepresentative: true,
+        isSilver: true,
         customer: {
           customerName: true,
           id: true, // Required by TypeORM to map relations properly
@@ -583,18 +608,23 @@ export class SalePointService {
       //   );
       // }
 
-      // const start = new Date(startDate);
-      // start.setHours(0, 0, 0, 0);
-
-      // const end = new Date(endDate);
-      // end.setHours(23, 59, 59, 999);
-
       const where: any = {
         // recordcreated_at: Between(start, end),
         // // transactionCategory: Not(In(['Bill Received', 'Bill Given'])),
         // // productType: Not('RateWork'),'
+        productType: Not('Claim'),
         isDeleted: false
       };
+
+      if (startDate !== undefined && endDate !== undefined) {
+        const start = new Date(startDate);
+        start.setHours(0, 0, 0, 0);
+
+        const end = new Date(endDate);
+        end.setHours(23, 59, 59, 999);
+
+        where.recordcreated_at = Between(start, end);
+      }
 
       if (customerId !== undefined) {
         where.customerId = customerId;
@@ -633,6 +663,7 @@ export class SalePointService {
           descriptionNote: true,
           recordedBy: true,
           customerRepresentative: true,
+          isSilver: true,
           customer: {
             customerName: true,
             id: true, // Required by TypeORM to map relations properly
@@ -732,7 +763,7 @@ export class SalePointService {
           recordcreated_at: Between(start, end),
           transactionCategory: Not(In(['Bill Received', 'Bill Given'])),
           //productType: Not('RateWork'),
-          productType: Not(In(['RateWork', 'Opening'])),
+          productType: Not(In(['RateWork', 'Opening', 'Claim'])),
         };
         where.isDeleted = false;
 
@@ -751,6 +782,10 @@ export class SalePointService {
             qty: true,
             amount: true,
             product: {
+              name: true,
+              id: true, // Required by TypeORM to map relations properly
+            },
+            productBrand: {
               name: true,
               id: true, // Required by TypeORM to map relations properly
             },
@@ -910,6 +945,7 @@ export class SalePointService {
           }
 
           const productName = String(entry.product?.name ?? '').toUpperCase();
+          const productBrandName = String(entry.productBrand?.name ?? '').toUpperCase();
 
           // Cash-based entries
           const isCash = productName === 'CASH' || isCashableproductType;
@@ -950,6 +986,11 @@ export class SalePointService {
             adjustment.weight += Number((qty * weight * multiplier).toFixed(3));
           } else if (productName === 'PC') {
             adjustment.qty += qty * multiplier;
+            adjustment.weight += Number((weight * multiplier).toFixed(3));
+          } else if (productName === 'SILVER') {
+            if (productBrandName !== '999') {
+              adjustment.qty += qty * multiplier;
+            }
             adjustment.weight += Number((weight * multiplier).toFixed(3));
           }
         }
@@ -1113,6 +1154,154 @@ export class SalePointService {
       });
     } catch (error) {
       return this.res.generateError(error || 'Something went wrong', req);
+    }
+  }
+
+  async getAllSalePointClaimEntiries(
+    params: SalePointDto,
+    req: Request,
+  ) {
+    try {
+      const { startDate, endDate, customerId, referenceNo } = params;
+
+      // if ((startDate ?? '') == '' || (endDate ?? '') == '') {
+      //   return this.res.generateError(
+      //     'Start & End Dates are required to extract Sale Point Entries.',
+      //     req,
+      //   );
+      // }
+
+      // const start = new Date(startDate);
+      // start.setHours(0, 0, 0, 0);
+
+      // const end = new Date(endDate);
+      // end.setHours(23, 59, 59, 999);
+
+      const where: any = {
+        // recordcreated_at: Between(start, end),
+        // // transactionCategory: Not(In(['Bill Received', 'Bill Given'])),
+        // // productType: Not('RateWork'),'
+        productType: 'Claim',
+        isDeleted: false
+      };
+
+      if (startDate !== undefined && endDate !== undefined) {
+        const start = new Date(startDate);
+        start.setHours(0, 0, 0, 0);
+
+        const end = new Date(endDate);
+        end.setHours(23, 59, 59, 999);
+
+        where.recordcreated_at = Between(start, end);
+      }
+
+      if (customerId !== undefined) {
+        where.customerId = customerId;
+      }
+
+      if (referenceNo !== undefined) {
+        where.referenceNo = referenceNo;
+      }
+
+      const salepointentries = await this._salepointRepo.find({
+        where,
+        select: {
+          id: true,
+          referenceNo: true,
+          customerId: true,
+          productId: true,
+          productBrandId: true,
+          productBrandSkuId: true,
+          transactionCategory: true,
+          report: true,
+          weight: true,
+          pureWeight: true,
+          qty: true,
+          amount: true,
+          difference: true,
+          differenceTotal: true,
+          making: true,
+          makingTotal: true,
+          refining: true,
+          refiningTotal: true,
+          karat: true,
+          rate: true,
+          status: true,
+          recordcreated_at: true,
+          productType: true,
+          descriptionNote: true,
+          recordedBy: true,
+          customerRepresentative: true,
+          isSilver: true,
+          customer: {
+            customerName: true,
+            id: true, // Required by TypeORM to map relations properly
+          },
+          product: {
+            name: true,
+            id: true, // Required by TypeORM to map relations properly
+          },
+          productBrand: {
+            name: true,
+            id: true, // Required by TypeORM to map relations properly
+          },
+          productBrandSku: {
+            name: true,
+            id: true, // Required by TypeORM to map relations properly
+          },
+        },
+        relations: {
+          customer: true,
+          product: true,
+          productBrand: true,
+          productBrandSku: true,
+        },
+        order: {
+          recordcreated_at: 'DESC',
+        },
+      });
+
+      return this.res.generateResponse(
+        HttpStatus.OK,
+        'Sale Point Entries retrieved successfully',
+        salepointentries,
+        req,
+      );
+    } catch (error) {
+      return this.res.generateError(error || 'Something went wrong', req);
+    }
+  }
+
+  @Cron(CronExpression.EVERY_DAY_AT_MIDNIGHT)
+  async updatePendingGinniEntries() {
+    try {
+      // Calculate date 10 days ago
+      const cutoffDate = new Date();
+      cutoffDate.setDate(cutoffDate.getDate() - 10);
+
+      const result = await this._salepointRepo
+        .createQueryBuilder()
+        .update(SalePoint)
+        .set({
+          status: 'SUBMITTED'
+        })
+        .where('UPPER(productType) = :productType', {
+          productType: 'GINNI'
+        })
+        .andWhere('UPPER(status) = :status', {
+          status: 'PENDING'
+        })
+        .andWhere('recordcreated_at <= :cutoffDate', {
+          cutoffDate
+        })
+        .execute();
+
+      console.log(
+        `GINNI cron completed. Updated records: ${result.affected ?? 0}`
+      );
+
+    } catch (error) {
+      console.error('GINNI scheduled job failed:', error);
     }
   }
 }
