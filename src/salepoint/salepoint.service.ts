@@ -604,12 +604,6 @@ export class SalePointService {
       //   );
       // }
 
-      // const start = new Date(startDate);
-      // start.setHours(0, 0, 0, 0);
-
-      // const end = new Date(endDate);
-      // end.setHours(23, 59, 59, 999);
-
       const where: any = {
         // recordcreated_at: Between(start, end),
         // // transactionCategory: Not(In(['Bill Received', 'Bill Given'])),
@@ -617,6 +611,16 @@ export class SalePointService {
         productType: Not('Claim'),
         isDeleted: false
       };
+
+      if (startDate !== undefined && endDate !== undefined) {
+        const start = new Date(startDate);
+        start.setHours(0, 0, 0, 0);
+
+        const end = new Date(endDate);
+        end.setHours(23, 59, 59, 999);
+
+        where.recordcreated_at = Between(start, end);
+      }
 
       if (customerId !== undefined) {
         where.customerId = customerId;
@@ -1169,6 +1173,16 @@ export class SalePointService {
         productType: 'Claim',
         isDeleted: false
       };
+
+      if (startDate !== undefined && endDate !== undefined) {
+        const start = new Date(startDate);
+        start.setHours(0, 0, 0, 0);
+
+        const end = new Date(endDate);
+        end.setHours(23, 59, 59, 999);
+
+        where.recordcreated_at = Between(start, end);
+      }
 
       if (customerId !== undefined) {
         where.customerId = customerId;
