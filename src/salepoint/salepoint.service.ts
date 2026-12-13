@@ -181,21 +181,25 @@ export class SalePointService {
                   weight += Number((entryweight * multiplier).toFixed(3));
                 } else if (productType === 'RATEWORK' || productType === 'OPENING') {
                   amount += entryamount * multiplier;
-                  if (productType === 'RATEWORK') {
-                    if (entry.isSilver) {
-                      silverWeight += Number(((entryweight * -1) * multiplier).toFixed(3));
-                    } else {
-                      weight += Number(((entryweight * -1) * multiplier).toFixed(3));
-                    }
+                  if (entry.isSilver) {
+                    silverWeight += Number((entryweight * multiplier).toFixed(3));
+                  } else {
+                    weight += Number((entryweight * multiplier).toFixed(3));
                   }
-                  else {
-                    if (entry.isSilver) {
-                      silverWeight += Number((entryweight * multiplier).toFixed(3));
-                    } else {
-                      weight += Number((entryweight * multiplier).toFixed(3));
-                    }
-                  }
-
+                  // if (productType === 'RATEWORK') {
+                  //   if (entry.isSilver) {
+                  //     silverWeight += Number(((entryweight * -1) * multiplier).toFixed(3));
+                  //   } else {
+                  //     weight += Number(((entryweight * -1) * multiplier).toFixed(3));
+                  //   }
+                  // }
+                  // else {
+                  // if (entry.isSilver) {
+                  //   silverWeight += Number((entryweight * multiplier).toFixed(3));
+                  // } else {
+                  //   weight += Number((entryweight * multiplier).toFixed(3));
+                  // }
+                  //}
                 }
                 else if (productType === 'SILVER') {
                   silverWeight += Number((entryweight * multiplier).toFixed(3));
@@ -274,7 +278,7 @@ export class SalePointService {
           const category = String(body.transactionCategory).toUpperCase();
 
           const multiplier =
-            (category === 'GIVEN' || category === 'BILL RECEIVED') ? -1 : (category === 'RECEIVED' || category === 'BILL GIVEN') ? 1 : 0;
+            (category === 'GIVEN') ? -1 : (category === 'RECEIVED') ? 1 : 0;
 
           const entrypureWeightOld = Number(ginniRecord.pureWeight ?? 0);
           const entrypureWeightCurrent = Number(body.pureWeight ?? 0);
@@ -759,7 +763,7 @@ export class SalePointService {
           recordcreated_at: Between(start, end),
           transactionCategory: Not(In(['Bill Received', 'Bill Given'])),
           //productType: Not('RateWork'),
-          productType: Not(In(['RateWork', 'Opening'])),
+          productType: Not(In(['RateWork', 'Opening', 'Claim'])),
         };
         where.isDeleted = false;
 
@@ -778,6 +782,10 @@ export class SalePointService {
             qty: true,
             amount: true,
             product: {
+              name: true,
+              id: true, // Required by TypeORM to map relations properly
+            },
+            productBrand: {
               name: true,
               id: true, // Required by TypeORM to map relations properly
             },
@@ -937,6 +945,7 @@ export class SalePointService {
           }
 
           const productName = String(entry.product?.name ?? '').toUpperCase();
+          const productBrandName = String(entry.productBrand?.name ?? '').toUpperCase();
 
           // Cash-based entries
           const isCash = productName === 'CASH' || isCashableproductType;
@@ -979,7 +988,9 @@ export class SalePointService {
             adjustment.qty += qty * multiplier;
             adjustment.weight += Number((weight * multiplier).toFixed(3));
           } else if (productName === 'SILVER') {
-            adjustment.qty += qty * multiplier;
+            if (productBrandName !== '999') {
+              adjustment.qty += qty * multiplier;
+            }
             adjustment.weight += Number((weight * multiplier).toFixed(3));
           }
         }
