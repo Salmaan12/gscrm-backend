@@ -86,9 +86,11 @@ export class CreateSalePoint {
 export class SalePointDto {
 
     @IsDateString() 
+    @IsOptional()
     startDate!: string;
 
     @IsDateString() 
+    @IsOptional()
     endDate!: string;
 
     customerId!: number;
