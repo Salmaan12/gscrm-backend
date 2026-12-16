@@ -12,6 +12,7 @@ import {
   CreateSalePoint,
   DailyReportSubmitDto,
   SalePointDto,
+  SalePointDtoForCustomerProductAndDates,
 } from './salepoint.dto';
 import { ResponseService } from 'src/shared/services/response.service';
 import { SalePoint } from 'src/entities/salepoint.entity';
@@ -32,6 +33,8 @@ import { DailyReportSnapshot } from 'src/entities/dailyreportsnapshot.entity';
 import { Product } from 'src/entities/product.entity';
 import { CustomerBalance } from 'src/entities/customerbalance.entity';
 import { Cron, CronExpression } from '@nestjs/schedule';
+import { ProductBrandSku } from 'src/entities/product-brand-sku.entity';
+import { ProductBrand } from 'src/entities/product-brand.entity';
 
 @Injectable()
 export class SalePointService {
@@ -436,7 +439,8 @@ export class SalePointService {
         totalgm:
           entry.productType.toLowerCase() == 'lab' ||
             entry.productType.toLowerCase() == 'ginni' ||
-            entry.productType.toLowerCase() == 'pc'
+            entry.productType.toLowerCase() == 'pc' ||
+            entry.productType.toLowerCase() == 'silver'
             ? Number(entry.weight ?? 0)
             : Number(entry.qty ?? 0) * Number(entry.weight ?? 0),
       }));
@@ -746,12 +750,49 @@ export class SalePointService {
 
         const cashproduct = await productRepo.findOneBy({ name: 'CASH' });
 
-        if (!cashproduct) {
+        const ginniproduct = await productRepo.findOneBy({ name: 'GINNI' });
+
+        const claimBrands = await productRepo
+          .createQueryBuilder('product')
+          .innerJoin('product.productBrands', 'brand')
+          .select('brand.id', 'brandId')
+          .addSelect('brand.name', 'brandName')
+          .where('product.name = :name', { name: 'CLAIM' })
+          .getRawMany();
+
+        const claimCashBrandId = claimBrands
+          .find(item => item.productName === 'Cash')?.brandId;
+
+        const claimGoldBrandId = claimBrands
+          .find(item => item.productName === 'Gold')?.brandId;
+
+        const claimSilverBrandId = claimBrands
+          .find(item => item.productName === 'Silver')?.brandId;
+
+        const silver999 = await productRepo
+          .createQueryBuilder('product')
+          .innerJoin(ProductBrand, 'brand', 'brand.productId = product.id')
+          .innerJoin(ProductBrandSku, 'sku', 'sku.productBrandId = brand.id')
+          .select('product.id', 'productId')
+          .addSelect('brand.id', 'brandId')
+          .addSelect('sku.id', 'brandSkuId')
+          .where('product.name = :name', { name: 'SILVER' })
+          .andWhere('brand.name = :name', { name: '999' })
+          .andWhere('sku.name = :name', { name: '999' })
+          .getRawOne();
+
+        const silverProductId = silver999?.productId;
+        const silverBrandId = silver999?.brandId;
+        const silverBrandSkuId = silver999?.brandSkuId;
+
+        if (!cashproduct || !ginniproduct || !claimCashBrandId || !claimGoldBrandId || !claimSilverBrandId || !silverProductId || !silverBrandId || !silverBrandSkuId) {
           return this.res.generateError(
-            "Product cash doesn't exists coudn't able to submit Daily Report",
+            "Products doesn't exists coudn't able to submit Daily Report",
             req,
           );
         }
+
+
 
         const start = new Date(dailyreportDate);
         start.setHours(0, 0, 0, 0);
@@ -763,7 +804,7 @@ export class SalePointService {
           recordcreated_at: Between(start, end),
           transactionCategory: Not(In(['Bill Received', 'Bill Given'])),
           //productType: Not('RateWork'),
-          productType: Not(In(['RateWork', 'Opening', 'Claim'])),
+          productType: Not(In(['RateWork', 'Opening'])),
         };
         where.isDeleted = false;
 
@@ -928,10 +969,33 @@ export class SalePointService {
           const isCashableproductType =
             /TESTING|MAKING|REFINING|DIFFERENCE/.test(productType);
 
+          const isClaimProductType = productType === 'CLAIM';
+          const isClaimCashBrand = isClaimProductType && entry.productBrandId === claimCashBrandId;
+          const isClaimGoldBrand = isClaimProductType && entry.productBrandId === claimGoldBrandId;
+          const isClaimSilverBrand = isClaimProductType && entry.productBrandId === claimSilverBrandId;
+
+          let snapshotProductId = entry.productId as any;
+          let snapshotProductBrandId = entry.productBrandId as any;
+          let snapshotProductBrandSkuId = entry.productBrandSkuId as any;
+
+          if (isCashableproductType || isClaimCashBrand) {
+            snapshotProductId = cashproduct.id;
+            snapshotProductBrandId = null;
+            snapshotProductBrandSkuId = null;
+          } else if (isClaimGoldBrand) {
+            snapshotProductId = ginniproduct.id;
+            snapshotProductBrandId = null;
+            snapshotProductBrandSkuId = null;
+          } else if (isClaimSilverBrand) {
+            snapshotProductId = silverProductId;
+            snapshotProductBrandId = silverBrandId;
+            snapshotProductBrandSkuId = silverBrandSkuId;
+          }
+
           const key = getSnapshotKey(
-            isCashableproductType ? cashproduct.id : entry.productId,
-            isCashableproductType ? null : entry.productBrandId,
-            isCashableproductType ? null : entry.productBrandSkuId,
+            snapshotProductId,
+            snapshotProductBrandId,
+            snapshotProductBrandSkuId,
           );
 
           // Determine transaction direction
@@ -948,22 +1012,25 @@ export class SalePointService {
           const productBrandName = String(entry.productBrand?.name ?? '').toUpperCase();
 
           // Cash-based entries
-          const isCash = productName === 'CASH' || isCashableproductType;
+          const isCash = productName === 'CASH' || isCashableproductType || isClaimCashBrand;
 
           // Get or initialize aggregate
           let adjustment = adjustmentMap.get(key);
 
           if (!adjustment) {
             adjustment = {
-              productId: isCashableproductType
-                ? cashproduct.id
-                : entry.productId,
-              productBrandId: isCashableproductType
-                ? null
-                : (entry.productBrandId ?? null),
-              productBrandSkuId: isCashableproductType
-                ? null
-                : (entry.productBrandSkuId ?? null),
+              // productId: isCashableproductType || isClaimCashBrand
+              //   ? cashproduct.id
+              //   : entry.productId,
+              // productBrandId: isCashableproductType || isClaimCashBrand
+              //   ? null
+              //   : (entry.productBrandId ?? null),
+              // productBrandSkuId: isCashableproductType || isClaimCashBrand
+              //   ? null
+              //   : (entry.productBrandSkuId ?? null),
+              productId: snapshotProductId,
+              productBrandId: snapshotProductBrandId ?? null,
+              productBrandSkuId: snapshotProductBrandSkuId ?? null,
               qty: 0,
               weight: 0,
               amount: 0,
@@ -991,6 +1058,9 @@ export class SalePointService {
             if (productBrandName !== '999') {
               adjustment.qty += qty * multiplier;
             }
+            adjustment.weight += Number((weight * multiplier).toFixed(3));
+          }
+          else if (productName === 'CLAIM') {
             adjustment.weight += Number((weight * multiplier).toFixed(3));
           }
         }
@@ -1302,6 +1372,115 @@ export class SalePointService {
 
     } catch (error) {
       console.error('GINNI scheduled job failed:', error);
+    }
+  }
+
+  async getAllSalePointEntiriesForCustomerProductAndDates(
+    params: SalePointDtoForCustomerProductAndDates,
+    req: Request,
+  ) {
+    try {
+      const { startDate, endDate, customerId, productId } = params;
+
+      const where: any = {
+        // recordcreated_at: Between(start, end),
+        // // transactionCategory: Not(In(['Bill Received', 'Bill Given'])),
+        // // productType: Not('RateWork'),'
+        // productType: Not('Claim'),
+        isDeleted: false
+      };
+
+      if (startDate !== undefined && endDate !== undefined) {
+        const start = new Date(startDate);
+        start.setHours(0, 0, 0, 0);
+
+        const end = new Date(endDate);
+        end.setHours(23, 59, 59, 999);
+
+        where.recordcreated_at = Between(start, end);
+      }
+
+      if (customerId !== undefined) {
+        where.customerId = customerId;
+      }
+
+      if (productId !== undefined) {
+        where.productId = productId;
+      }
+
+      const salepointentries = await this._salepointRepo.find({
+        where,
+        select: {
+          id: true,
+          referenceNo: true,
+          customerId: true,
+          productId: true,
+          productBrandId: true,
+          productBrandSkuId: true,
+          transactionCategory: true,
+          report: true,
+          weight: true,
+          pureWeight: true,
+          qty: true,
+          amount: true,
+          difference: true,
+          differenceTotal: true,
+          making: true,
+          makingTotal: true,
+          refining: true,
+          refiningTotal: true,
+          karat: true,
+          rate: true,
+          status: true,
+          recordcreated_at: true,
+          productType: true,
+          descriptionNote: true,
+          recordedBy: true,
+          customerRepresentative: true,
+          isSilver: true,
+          customer: {
+            customerName: true,
+            id: true, // Required by TypeORM to map relations properly
+          },
+          product: {
+            name: true,
+            id: true, // Required by TypeORM to map relations properly
+          },
+          productBrand: {
+            name: true,
+            id: true, // Required by TypeORM to map relations properly
+          },
+          productBrandSku: {
+            name: true,
+            id: true, // Required by TypeORM to map relations properly
+          },
+        },
+        relations: {
+          customer: true,
+          product: true,
+          productBrand: true,
+          productBrandSku: true,
+        },
+        order: {
+          recordcreated_at: 'DESC',
+        },
+      });
+
+      const resultSet = salepointentries.map(entry => ({
+        ...entry,
+        isEditable:
+          String(entry.productType ?? '').toUpperCase() === 'GINNI' &&
+          String(entry.status ?? '').toUpperCase() === 'PENDING'
+      }));
+
+      return this.res.generateResponse(
+        HttpStatus.OK,
+        'Sale Point Entries retrieved successfully',
+        resultSet,
+        req,
+      );
+    } catch (error) {
+      return this.res.generateError(error || 'Something went wrong', req);
     }
   }
 }
