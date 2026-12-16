@@ -1,6 +1,6 @@
 import { Body, Controller, Get, Inject, Param, ParseIntPipe, Post, Put, Request, UseGuards, Delete, Query, ParseArrayPipe, ValidationPipe, UsePipes } from '@nestjs/common';
 import { SalePointService } from './salepoint.service';
-import { CreateSalePoint, DailyReportSubmitDto, SalePointDto } from './salepoint.dto';
+import { CreateSalePoint, DailyReportSubmitDto, SalePointDto, SalePointDtoForCustomerProductAndDates } from './salepoint.dto';
 import { Request as request } from 'express';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 
@@ -74,5 +74,13 @@ export class SalePointController {
     getAllSalePointClaimEntiries(@Query() params: SalePointDto, @Request() req: request) {
         return this._salepoint.getAllSalePointClaimEntiries(params, req);
     }
+
+    // @Get('all/salePointEntriesForCustomerProductAndDates')
+    // @UseGuards(JwtAuthGuard)
+    // @UsePipes(new ValidationPipe({ transform: true }))
+    // getAllSalePointEntiriesForCustomerProductAndDates(@Query() params: SalePointDtoForCustomerProductAndDates, @Request() req: request) {
+    //     return this._salepoint.getAllSalePointEntiriesForCustomerProductAndDates(params, req);
+    // }
+    
 
 }

@@ -361,7 +361,7 @@ export class SalePointService {
         recordcreated_at: Between(start, end),
         transactionCategory: Not(In(['Bill Received', 'Bill Given'])),
         //productType: Not('RateWork'),
-        productType: Not(In(['RateWork', 'Opening'])),
+        productType: Not(In(['RateWork', 'Opening', 'Claim'])),
       };
       where.isDeleted = false;
 
@@ -436,7 +436,8 @@ export class SalePointService {
         totalgm:
           entry.productType.toLowerCase() == 'lab' ||
             entry.productType.toLowerCase() == 'ginni' ||
-            entry.productType.toLowerCase() == 'pc'
+            entry.productType.toLowerCase() == 'pc' ||
+            entry.productType.toLowerCase() == 'silver'
             ? Number(entry.weight ?? 0)
             : Number(entry.qty ?? 0) * Number(entry.weight ?? 0),
       }));
