@@ -75,12 +75,12 @@ export class SalePointController {
         return this._salepoint.getAllSalePointClaimEntiries(params, req);
     }
 
-    // @Get('all/salePointEntriesForCustomerProductAndDates')
-    // @UseGuards(JwtAuthGuard)
-    // @UsePipes(new ValidationPipe({ transform: true }))
-    // getAllSalePointEntiriesForCustomerProductAndDates(@Query() params: SalePointDtoForCustomerProductAndDates, @Request() req: request) {
-    //     return this._salepoint.getAllSalePointEntiriesForCustomerProductAndDates(params, req);
-    // }
+    @Get('all/salePointEntriesForCustomerProductAndDates')
+    @UseGuards(JwtAuthGuard)
+    @UsePipes(new ValidationPipe({ transform: true }))
+    getAllSalePointEntiriesForCustomerProductAndDates(@Query() params: SalePointDtoForCustomerProductAndDates, @Request() req: request) {
+        return this._salepoint.getAllSalePointEntiriesForCustomerProductAndDates(params, req);
+    }
     
 
 }
