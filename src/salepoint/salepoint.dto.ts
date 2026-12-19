@@ -1,4 +1,4 @@
-import { IsBoolean, IsDateString, IsEmail, IsNotEmpty, IsNumber, IsOptional, IsString, MinLength } from 'class-validator';
+import { IsBoolean, IsDateString, IsEmail, IsInt, IsNotEmpty, IsNumber, IsOptional, IsString, MinLength } from 'class-validator';
 import { Exclude, Expose, plainToClass } from 'class-transformer';
 
 export class CreateSalePoint {
@@ -117,11 +117,9 @@ export class SalePointDtoForCustomerProductAndDates {
     @IsOptional()
     endDate!: string;
 
-    @IsNumber()
     @IsOptional()
     customerId!: number;
 
-    @IsNumber()
     @IsOptional()
     productId!: number;
 
