@@ -774,7 +774,7 @@ export class SalePointService {
 
         const cashproduct = await productRepo.findOneBy({ name: 'CASH' });
 
-        const ginniproduct = await productRepo.findOneBy({ name: 'GINNI' });
+        const labproduct = await productRepo.findOneBy({ name: 'LAB' });
 
         const claimBrands = await productRepo
           .createQueryBuilder('product')
@@ -820,7 +820,7 @@ export class SalePointService {
 
         if (
           !cashproduct ||
-          !ginniproduct ||
+          !labproduct ||
           !claimCashBrandId ||
           !claimGoldBrandId ||
           !claimSilverBrandId ||
@@ -1026,7 +1026,7 @@ export class SalePointService {
             snapshotProductBrandId = null;
             snapshotProductBrandSkuId = null;
           } else if (isClaimGoldBrand) {
-            snapshotProductId = ginniproduct.id;
+            snapshotProductId = labproduct.id;
             snapshotProductBrandId = null;
             snapshotProductBrandSkuId = null;
           } else if (isClaimSilverBrand) {
