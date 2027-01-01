@@ -1384,37 +1384,37 @@ export class SalePointService {
     }
   }
 
-  @Cron(CronExpression.EVERY_DAY_AT_MIDNIGHT)
-  async updatePendingGinniEntries() {
-    try {
-      // Calculate date 10 days ago
-      const cutoffDate = new Date();
-      cutoffDate.setDate(cutoffDate.getDate() - 10);
+  // @Cron(CronExpression.EVERY_DAY_AT_MIDNIGHT)
+  // async updatePendingGinniEntries() {
+  //   try {
+  //     // Calculate date 10 days ago
+  //     const cutoffDate = new Date();
+  //     cutoffDate.setDate(cutoffDate.getDate() - 10);
 
-      const result = await this._salepointRepo
-        .createQueryBuilder()
-        .update(SalePoint)
-        .set({
-          status: 'SUBMITTED',
-        })
-        .where('UPPER(productType) = :productType', {
-          productType: 'GINNI',
-        })
-        .andWhere('UPPER(status) = :status', {
-          status: 'PENDING',
-        })
-        .andWhere('recordcreated_at <= :cutoffDate', {
-          cutoffDate,
-        })
-        .execute();
+  //     const result = await this._salepointRepo
+  //       .createQueryBuilder()
+  //       .update(SalePoint)
+  //       .set({
+  //         status: 'SUBMITTED',
+  //       })
+  //       .where('UPPER(productType) = :productType', {
+  //         productType: 'GINNI',
+  //       })
+  //       .andWhere('UPPER(status) = :status', {
+  //         status: 'PENDING',
+  //       })
+  //       .andWhere('recordcreated_at <= :cutoffDate', {
+  //         cutoffDate,
+  //       })
+  //       .execute();
 
-      console.log(
-        `GINNI cron completed. Updated records: ${result.affected ?? 0}`,
-      );
-    } catch (error) {
-      console.error('GINNI scheduled job failed:', error);
-    }
-  }
+  //     console.log(
+  //       `GINNI cron completed. Updated records: ${result.affected ?? 0}`,
+  //     );
+  //   } catch (error) {
+  //     console.error('GINNI scheduled job failed:', error);
+  //   }
+  // }
 
   async getAllSalePointEntiriesForCustomerProductAndDates(
     params: SalePointDtoForCustomerProductAndDates,
